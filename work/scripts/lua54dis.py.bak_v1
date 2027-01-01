@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Minimal Lua 5.4 bytecode disassembler (binary chunk produced by luaU_dump)."""
+import struct, sys
+
+OPS = """MOVE LOADI LOADF LOADK LOADKX LOADFALSE LFALSESKIP LOADTRUE LOADNIL GETUPVAL SETUPVAL
+GETTABUP GETTABLE GETI GETFIELD SETTABUP SETTABLE SETI SETFIELD NEWTABLE SELF ADDI ADDK SUBK
+MULK MODK POWK DIVK IDIVK BANDK BORK BXORK SHRI SHLI ADD SUB MUL MOD POW DIV IDIV BAND BOR
+BXOR SHL SHR MMBIN MMBINI MMBINK UNM BNOT NOT LEN CONCAT CLOSE TBC JMP EQ LT LE EQK EQI LTI
+LEI GTI GEI TEST TESTSET CALL TAILCALL RETURN RETURN0 RETURN1 FORLOOP FORPREP TFORPREP
+TFORCALL TFORLOOP SETLIST CLOSURE VARARG VARARGPREP EXTRAARG""".split()
+assert len(OPS) == 83, len(OPS)
+
+
+class R:
+    def __init__(self, d):
+        self.d = d
+        self.p = 0
+
+    def u8(self):
+        v = self.d[self.p]
+        self.p += 1
+        return v
+
+    def i32(self):
+        v = struct.unpack_from('<i', self.d, self.p)[0]
+        self.p += 4
+        return v
+
+    def i64(self):
+        v = struct.unpack_from('<q', self.d, self.p)[0]
+        self.p += 8
+        return v
+
+    def f64(self):
+        v = struct.unpack_from('<d', self.d, self.p)[0]
+        self.p += 8
+        return v
+
+    def raw(self, n):
+        v = self.d[self.p:self.p + n]
+        self.p += n
+        return v
+
+    def size(self):
+        s = self.u8()
+        if s < 0xFF:
+            return s
+        return struct.unpack_from('<Q', self.d, self.p)[0], self.adv(8)
+
+    def adv(self, n):
+        self.p += n
+        return n - 8
+
+    def string(self):
+        # dumpSize: <0xFF one byte, else 0xFF + size_t
+        s = self.d[self.p]
+        self.p += 1
+        if s == 0:
+            return None
+        if s < 0xFF:
+            n = s
+        else:
+            n = struct.unpack_from('<Q', self.d, self.p)[0]
+            self.p += 8
+        b = self.raw(n)
+        return b[:-1].decode('utf-8', 'replace')
+
+
+def load(d):
+    r = R(d)
+    sig = r.raw(4)
+    assert sig == b'\x1bLua', sig
+    ver = r.u8()
+    assert ver == 0x54, hex(ver)
+    fmt = r.u8()
+    assert fmt == 0
+    assert r.raw(6) == b'\x19\x93\r\n\x1a\n'
+    isz, ksz, nsz = r.u8(), r.u8(), r.u8()
+    assert (isz, ksz, nsz) == (4, 8, 8), (isz, ksz, nsz)
+    assert r.i64() == 0x5678
+    assert abs(r.f64() - 370.5) < 1e-6
+    nup = r.u8()
+
+    def func(parent_source=None):
+        src = r.string()
+        if src is None:
+            src = parent_source
+        linedef = r.i32()
+        lastline = r.i32()
+        numparams = r.u8()
+        is_vararg = r.u8()
+        maxstack = r.u8()
+        ncode = r.i32()
+        code = list(struct.unpack_from('<%dI' % ncode, d, r.p))
+        r.p += 4 * ncode
+        nk = r.i32()
+        ks = []
+        for _ in range(nk):
+            t = r.u8()
+            if t == 0x00 or t in (0x01, 0x11):
+                ks.append((t, None))
+            elif t == 0x03:
+                ks.append((t, r.i64()))
+            elif t == 0x13:
+                ks.append((t, r.f64()))
+            elif t in (0x04, 0x14):
+                ks.append((t, r.string()))
+            else:
+                raise ValueError('bad const tag %x at %x' % (t, r.p))
+        nups = r.i32()
+        ups = [(r.u8(), r.u8(), r.u8()) for _ in range(nups)]
+        np = r.i32()
+        ps = [func(src) for _ in range(np)]
+        # debug
+        nline = r.i32()
+        lineinfo = r.raw(nline)
+        nabs = r.i32()
+        absline = [(r.i32(), r.i32()) for _ in range(nabs)]
+        nloc = r.i32()
+        locs = [(r.string(), r.i32(), r.i32()) for _ in range(nloc)]
+        nupn = r.i32()
+        upnames = [r.string() for _ in range(nupn)]
+        return dict(source=src, linedef=linedef, lastline=lastline, numparams=numparams,
+                    is_vararg=is_vararg, maxstack=maxstack, code=code, ks=ks, ups=ups,
+                    ps=ps, lineinfo=lineinfo, absline=absline, locs=locs, upnames=upnames)
+
+    fs = []
+    for _ in range(nup):
+        fs.append(func())
+    assert r.p == len(d), (r.p, len(d))
+    return fs
+
+
+def kstr(proto, idx):
+    t, v = proto['ks'][idx]
+    if isinstance(v, str):
+        return repr(v)
+    return str(v)
+
+
+def disasm(proto, out, addr='main', depth=0):
+    ind = '  ' * depth
+    out.write('%s; %s:%d-%d params=%d vararg=%d maxstack=%d ncode=%d nk=%d nup=%d nproto=%d\n' % (
+        ind, proto['source'], proto['linedef'], proto['lastline'], proto['numparams'], proto['is_vararg'],
+        proto['maxstack'], len(proto['code']), len(proto['ks']), len(proto['ups']), len(proto['ps'])))
+    if proto['locs']:
+        out.write('%s; locals: %s\n' % (ind, ', '.join('%s[%d-%d]' % (n, a, b) for n, a, b in proto['locs'])))
+    if proto['upnames']:
+        out.write('%s; upvals: %s\n' % (ind, ', '.join(str(n) for n in proto['upnames'])))
+    for pc, ins in enumerate(proto['code']):
+        op = ins & 0x7F
+        A = (ins >> 7) & 0xFF
+        k = (ins >> 15) & 1
+        B = (ins >> 16) & 0xFF
+        C = (ins >> 24) & 0xFF
+        Bx = (ins >> 15) & 0x1FFFF
+        sBx = Bx - 65535
+        Ax = ins >> 7
+        name = OPS[op] if op < len(OPS) else 'OP%d' % op
+        s = ''
+        if name in ('LOADK',):
+            s = 'A=%d Bx=%d ; %s' % (A, Bx, kstr(proto, Bx) if Bx < len(proto['ks']) else '?')
+        elif name in ('GETTABUP', 'GETFIELD', 'SETTABUP', 'SETFIELD', 'SELF', 'GETTABLE', 'SETTABLE', 'GETI', 'SETI'):
+            s = 'A=%d B=%d C=%d k=%d ; K[C]=%s' % (A, B, C, k, kstr(proto, C) if C < len(proto['ks']) else '?')
+            if name == 'GETFIELD':
+                s = 'A=%d B=%d C=%d ; key=%s' % (A, B, C, kstr(proto, C) if C < len(proto['ks']) else '?')
+        elif name in ('JMP',):
+            s = 'A=%d sJ=%d -> %d' % (A, (ins >> 7), pc + 1 + (ins >> 7))
+        elif name in ('FORLOOP', 'FORPREP', 'TFORPREP', 'TFORLOOP', 'LOADI', 'LOADF', 'ADDI', 'ADDK', 'SUBI', 'SUBI') and False:
+            s = ''
+        elif name in ('LOADI', 'LOADF', 'ADDI', 'ADDK', 'SUBK', 'MULK', 'DIVK', 'IDIVK', 'MODK', 'POWK', 'BANDK', 'BORK', 'BXORK', 'SHRI', 'SHLI', 'EQI', 'LTI', 'LEI', 'GTI', 'GEI'):
+            s = 'A=%d B=%d C=%d k=%d' % (A, B, C, k)
+        elif name in ('EQ', 'LT', 'LE', 'TEST', 'TESTSET', 'MMBINI', 'MMBINK', 'MMBIN'):
+            s = 'A=%d B=%d C=%d k=%d' % (A, B, C, k)
+        elif name in ('CALL', 'TAILCALL', 'RETURN', 'VARARG'):
+            s = 'A=%d B=%d C=%d k=%d' % (A, B, C, k)
+        elif name in ('CLOSURE',):
+            s = 'A=%d Bx=%d ; proto#%d' % (A, Bx, Bx)
+        elif name in ('NEWTABLE',):
+            s = 'A=%d B=%d C=%d k=%d' % (A, B, C, k)
+        elif name in ('SETLIST',):
+            s = 'A=%d B=%d C=%d k=%d' % (A, B, C, k)
+        elif name in ('LOADKX', 'EXTRAARG'):
+            s = 'Ax=%d' % Ax
+        elif name in ('LOADNIL',):
+            s = 'A=%d B=%d' % (A, B)
+        elif name in ('LOADTRUE', 'LOADFALSE', 'LFALSESKIP', 'GETUPVAL', 'SETUPVAL', 'UNM', 'BNOT', 'NOT', 'LEN', 'CLOSE', 'TBC', 'RETURN0', 'RETURN1', 'VARARGPREP'):
+            s = 'A=%d B=%d' % (A, B)
+        elif name in ('CONCAT',):
+            s = 'A=%d B=%d C=%d' % (A, B, C)
+        elif name in ('FORLOOP', 'FORPREP', 'TFORPREP', 'TFORLOOP'):
+            s = 'A=%d Bx=%d sBx=%d -> %d' % (A, Bx, sBx, pc + 1 + sBx)
+        elif name in ('TFORCALL',):
+            s = 'A=%d C=%d' % (A, C)
+        else:
+            s = 'A=%d B=%d C=%d k=%d Bx=%d' % (A, B, C, k, Bx)
+        out.write('%s  %4d [%4d] %-11s %s\n' % (ind, pc + 1, pc, name, s))
+    for i, p in enumerate(proto['ps']):
+        out.write('%s; ---- nested proto %d ----\n' % (ind, i))
+        disasm(p, out, '%s.%d' % (addr, i), depth + 1)
+
+
+if __name__ == '__main__':
+    data = open(sys.argv[1], 'rb').read()
+    fs = load(data)
+    with open(sys.argv[2], 'w') as out:
+        for i, f in enumerate(fs):
+            out.write('==== proto %d ====\n' % i)
+            disasm(f, out)
+    print('ok protos', len(fs))

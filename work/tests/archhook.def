@@ -1,0 +1,11 @@
+LIBRARY libtcmalloc_minimal
+EXPORTS
+stub_entry @1 NONAME
+tc_malloc @2
+tc_free @3
+tc_malloc_size @4
+tc_memalign @5
+tc_calloc @6
+tc_realloc @7
+tc_new @8
+tc_delete @9

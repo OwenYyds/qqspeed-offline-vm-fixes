@@ -1,0 +1,36 @@
+﻿$ErrorActionPreference='Stop'
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class LUD { [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint a,bool i,int p); [DllImport("kernel32.dll")] public static extern bool ReadProcessMemory(IntPtr h,IntPtr a,byte[] b,int n,out IntPtr r); public static byte[] R(IntPtr h,long a,int n){var b=new byte[n];IntPtr r;return ReadProcessMemory(h,(IntPtr)a,b,n,out r)?b:null;} }
+"@
+function U64($b,$o){[BitConverter]::ToUInt64($b,$o)}
+function U32($b,$o){[BitConverter]::ToUInt32($b,$o)}
+function I32($b,$o){[BitConverter]::ToInt32($b,$o)}
+$g=Get-Process GameApp|Sort-Object StartTime -Descending|Select-Object -First 1
+$hp=[LUD]::OpenProcess(0x410,$false,$g.Id)
+$tk=$g.Modules|Where-Object ModuleName -ieq 'Top-Kart.dll'
+$tb=$tk.BaseAddress.ToInt64()
+$rb=[LUD]::R($hp,$tb+0x2171380,8); $root=U64 $rb 0
+"PID=$($g.Id) BASE=0x$($tb.ToString('X')) ROOT=0x$($root.ToString('X'))"
+$stack=New-Object System.Collections.Stack
+$stack.Push([pscustomobject]@{p=$root;d=0})
+$seen=New-Object 'System.Collections.Generic.HashSet[long]'
+$seq=0
+while($stack.Count -gt 0){
+  $it=$stack.Pop(); $cp=[long]$it.p; $dep=[int]$it.d
+  if(!$seen.Add($cp)){continue}
+  $h=[LUD]::R($hp,$cp,0xc88); if(!$h -or $h.Length -lt 0xc88){continue}
+  $vt=U64 $h 0; $vr=$vt-$tb
+  $fl=U32 $h 0x5f0; $f5=U32 $h 0x5d4; $f7=U32 $h 0x770
+  $b28=$h[0x28]; $b844=$h[0x844]
+  $pb0=U64 $h 0xb0; $p318=U64 $h 0x318
+  $lm=0; for($i=0;$i -lt 8;$i++){if((U64 $h (0x258+$i*8)) -ne 0){$lm=$lm -bor (1 -shl $i)}}
+  $r0=I32 $h 0x96c; $r1=I32 $h 0x970; $r2=I32 $h 0x974; $r3=I32 $h 0x978
+  $raw=[Text.Encoding]::ASCII.GetString($h,0x7c,96); $raw=$raw -replace '[^\x20-\x7e]','?'; $raw=$raw.Trim('?')
+  $nm=($raw -replace '[\x00-\x1f]',' ').Trim()
+  $beg=U64 $h 0x38; $end=U64 $h 0x40
+  $nk=if($end -gt $beg -and $end-$beg -lt 0x100000){[int](($end-$beg)/8)}else{0}
+  "[{0:D4}] d={1} obj=0x{2:X} vt=0x{3:X} fl={4:X} f5d4={5:X} f770={6:X} b28={7} b844={8} b0=0x{9:X} p318=0x{10:X} lm={11:X2} rect={12},{13},{14},{15} kids={16} name=[{17}]" -f $seq,$dep,$cp,$vr,$fl,$f5,$f7,$b28,$b844,$pb0,$p318,$lm,$r0,$r1,$r2,$r3,$nk,$nm
+  $seq++
+  if($nk -gt 0){$arr=[LUD]::R($hp,[long]$beg,$nk*8); if($arr){for($i=$nk-1;$i -ge 0;$i--){$p=U64 $arr ($i*8); $stack.Push([pscustomobject]@{p=$p;d=$dep+1})}}}
+}

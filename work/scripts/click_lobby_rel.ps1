@@ -1,0 +1,32 @@
+$ErrorActionPreference='Stop'
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class ClickRel {
+ [StructLayout(LayoutKind.Sequential)] public struct POINT{public int X,Y;}
+ [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern IntPtr SetFocus(IntPtr h);
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+ [DllImport("user32.dll")] public static extern void mouse_event(uint f,int dx,int dy,uint d,UIntPtr e);
+ [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a,uint b,bool attach);
+ [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+ [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out RECT r);
+ public struct RECT{public int L,T,R,B;}
+}
+"@
+$g=Get-Process GameApp|Sort-Object StartTime -Descending|Select-Object -First 1
+$h=$g.MainWindowHandle; $r=New-Object ClickRel+RECT; [ClickRel]::GetWindowRect($h,[ref]$r)|Out-Null
+# Screenshot-relative coordinates (1226x643), mapped to full window rect.
+$x=$r.L+300; $y=$r.T+55
+$pidv=[uint32]0;$tid=[ClickRel]::GetWindowThreadProcessId($h,[ref]$pidv);$cur=[ClickRel]::GetCurrentThreadId()
+$att=[ClickRel]::AttachThreadInput($cur,$tid,$true);$fg=[ClickRel]::SetForegroundWindow($h);[ClickRel]::SetFocus($h)|Out-Null
+$ok=[ClickRel]::SetCursorPos($x,$y); Start-Sleep -Milliseconds 500
+$pt=New-Object ClickRel+POINT; [ClickRel]::GetCursorPos([ref]$pt)|Out-Null
+"pid=$($g.Id) hwnd=$($h.ToInt64()) rect=$($r.L),$($r.T),$($r.R),$($r.B) target=$x,$y attach=$att fgset=$fg cursor_set=$ok cursor=$($pt.X),$($pt.Y) fg=$([ClickRel]::GetForegroundWindow().ToInt64())"
+[ClickRel]::mouse_event(1,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 150
+[ClickRel]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 150
+[ClickRel]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+[ClickRel]::AttachThreadInput($cur,$tid,$false)
+Start-Sleep -Seconds 5

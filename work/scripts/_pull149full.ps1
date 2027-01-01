@@ -1,0 +1,2 @@
+Copy-Item 'C:\Windows\Temp\game_plain.log' '\\Mac\Home\Downloads\PJs\TXtrash\work\agent_dumps\t149_gp_full.bin' -Force
+$fs=[IO.File]::Open('C:\Windows\Temp\archhook.log','Open','Read','ReadWrite'); $len=$fs.Length; $start=[Math]::Max(0,$len-3000000); $fs.Seek($start,'Begin')|Out-Null; $buf=New-Object byte[] ($len-$start); $fs.Read($buf,0,$buf.Length)|Out-Null; $fs.Close(); [IO.File]::WriteAllBytes('\\Mac\Home\Downloads\PJs\TXtrash\work\agent_dumps\t149_ah_full.bin',$buf); "ah_len=$len gp_len=$((Get-Item 'C:\Windows\Temp\game_plain.log').Length)"

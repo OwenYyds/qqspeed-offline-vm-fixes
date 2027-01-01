@@ -1,0 +1,1 @@
+Get-ChildItem 'C:\Games\QQSpeed\QQ飞车单机版','C:\Windows\Temp','C:\Users\owen\AppData\Local\Temp' -Recurse -File -Filter 'archhook*.log' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.LastWriteTime.ToString('MM-dd HH:mm:ss')) $($_.Length) $($_.FullName)" }

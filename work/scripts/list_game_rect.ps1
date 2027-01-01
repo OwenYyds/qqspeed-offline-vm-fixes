@@ -1,0 +1,6 @@
+Add-Type @"
+using System; using System.Text; using System.Runtime.InteropServices;
+public class LR { public delegate bool EP(IntPtr h,IntPtr l); [DllImport("user32.dll")] public static extern bool EnumWindows(EP f,IntPtr l); [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,StringBuilder s,int n); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out RECT r); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); public struct RECT{public int L,T,R,B;} public static string D(uint q){var s="";EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p!=q)return true;var c=new StringBuilder(64);GetClassName(h,c,64);RECT r;GetWindowRect(h,out r);s+=c+" vis="+IsWindowVisible(h)+" icon="+IsIconic(h)+" rect="+r.L+","+r.T+","+r.R+","+r.B+"\n";return true;},IntPtr.Zero);return s;} }
+"@
+$g=Get-Process GameApp -ErrorAction SilentlyContinue | Sort-Object StartTime -Descending | Select-Object -First 1
+if($g){"pid=$($g.Id)";[LR]::D([uint32]$g.Id)}else{'NO'}

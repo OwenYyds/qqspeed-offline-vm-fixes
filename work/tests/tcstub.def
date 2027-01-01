@@ -1,0 +1,3 @@
+LIBRARY libtcmalloc_minimal
+EXPORTS
+    stub_entry @1 NONAME

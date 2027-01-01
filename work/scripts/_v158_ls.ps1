@@ -1,0 +1,2 @@
+Get-ChildItem C:\Windows\Temp\*.log, C:\Windows\Temp\*.bin, C:\Windows\Temp\*.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 25 | ForEach-Object { "{0} {1} {2}" -f $_.LastWriteTime.ToString('HH:mm:ss'), $_.Length, $_.Name }
+Get-Process GameApp -ErrorAction SilentlyContinue | ForEach-Object { "GameApp pid=$($_.Id) start=$($_.StartTime.ToString('HH:mm:ss')) ws=$($_.WorkingSet64)" }

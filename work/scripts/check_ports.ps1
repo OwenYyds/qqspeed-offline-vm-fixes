@@ -1,0 +1,2 @@
+Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 27015,27016 } | Select-Object LocalAddress,LocalPort,OwningProcess | Format-Table -AutoSize | Out-String
+Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like 'C:\Games\QQSpeed\服务器\*' -and $_.MainWindowTitle } | Select-Object Id,ProcessName,MainWindowTitle | Format-Table -AutoSize | Out-String

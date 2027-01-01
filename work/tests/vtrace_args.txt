@@ -1,0 +1,1 @@
+﻿--trap "C:\Games\QQSpeed\QQ飞车单机版\Releasephysx27_64\version.dll"

@@ -1,0 +1,3 @@
+$files=@('C:\Games\QQSpeed\QQ飞车单机版\Releasephysx27_64\AntiCheatExpert\ACE-Base64.dll','C:\Games\QQSpeed\backup\ACE-Base64.dll.real','C:\Games\QQSpeed\QQ飞车单机版\Releasephysx27_64\GameAppBase.dll','C:\Games\QQSpeed\QQ飞车单机版\Releasephysx27_64\version.dll','C:\Windows\System32\libtcmalloc_minimal.dll','C:\Games\QQSpeed\QQ飞车单机版\Releasephysx27_64\AntiCheatExpert\ACE-GameInfo.dat')
+foreach($f in $files){ if(Test-Path $f){ $fi=Get-Item $f; "$f size=$($fi.Length) sha=$((Get-FileHash $f -Algorithm SHA256).Hash)" } else { "$f MISSING" } }
+Get-Process -Name Procmon64a,GameApp,ACE-Helper,'点这个 别乱点' -ErrorAction SilentlyContinue | ForEach-Object { "proc $($_.ProcessName) pid=$($_.Id)" }

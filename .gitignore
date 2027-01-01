@@ -1,0 +1,51 @@
+# 默认忽略全部，只保留关键文件（白名单模式）
+/*
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/Mac-PD-实机测试交接文档.md
+
+# --- 文档 ---
+!/work/
+/work/*
+!/work/context.md
+
+# --- 脚本（构建 / VM 运行流程 / 逆向辅助工具）---
+!/work/scripts/
+/work/scripts/__pycache__/
+
+# --- 补丁源码（当前 archhook.c + 各版本源码快照）与测试程序源码 ---
+!/work/tests/
+/work/tests/*
+!/work/tests/*.c
+!/work/tests/*.ps1
+!/work/tests/*.def
+!/work/tests/*.h
+!/work/tests/*.txt
+!/work/tests/*.py
+!/work/tests/*.md
+!/work/tests/archhook.c.bak_v*
+!/work/tests/archhook_new_v171.dll
+
+# --- 关键证据与数据 ---
+!/work/evidence/
+/work/evidence/*
+!/work/evidence/kartphys_rows.bin
+!/work/evidence/kart_ymls.zip
+!/work/evidence/mapsel_1483.luc
+!/work/evidence/maps_200092.luc
+!/work/evidence/v163_esc7.png
+!/work/evidence/v169_archhook.log
+!/work/evidence/v169_game_plain.log
+!/work/evidence/v169_s2_bag_first.png
+!/work/evidence/v170_archhook.log
+!/work/evidence/v170_game_plain.log
+!/work/evidence/v170_srvlog.bin
+!/work/evidence/v170_race0.png
+!/work/evidence/v170_room_after_esc.png
+!/work/evidence/v171_archhook.log
+!/work/evidence/v171_game_plain.log
+!/work/evidence/v171_srvlog.bin
+!/work/evidence/v171_room_after_race.png
+!/work/evidence/v171_direct_map_selected.png
+!/work/evidence/v171_gameover.png

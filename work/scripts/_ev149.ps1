@@ -1,0 +1,1 @@
+Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 8 | ForEach-Object { "--- " + $_.TimeCreated.ToString('HH:mm:ss'); ($_.Message -split "`n" | Select-Object -First 14) -join "`n" }

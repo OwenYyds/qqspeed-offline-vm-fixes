@@ -1,0 +1,1 @@
+Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 12 | ForEach-Object { $p = $_.Properties; "{0} pid={1} mod={2} off={3}" -f $_.TimeCreated.ToString('HH:mm:ss'), $p[4].Value, $p[3].Value, $p[6].Value }
