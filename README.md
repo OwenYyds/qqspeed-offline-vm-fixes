@@ -3,6 +3,7 @@
 「QQ飞车单机/离线版」在 Parallels Windows 11 ARM64 虚拟机上的排障、逆向分析、补丁源码（`archhook.c`）与关键实测证据归档。
 
 > **先读 [`AGENTS.md`](AGENTS.md)**：它是唯一"最新状态"入口，按时间倒序记录每一次迭代（根因、改动、构建哈希、实测证据）。
+> 文件逐个说明 + 遇到的问题与修复记录见 [`docs/FILES_AND_ISSUES.md`](docs/FILES_AND_ISSUES.md)。
 > `Mac-PD-实机测试交接文档.md`、`work/context.md` 是早期文档，已过时，只保留环境/路径/历史背景价值。
 
 ## 环境
